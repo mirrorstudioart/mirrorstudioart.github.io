@@ -1,10 +1,16 @@
 {
-  "_help": "Upload .mp4/.webm files to this folder (assets/video/projects/) on GitHub. On GitHub Pages they appear automatically. Optionally list them here to set a title, category and poster image.",
   "videos": [
     {
-      "file": "Timeline 1.mp4",
+      "file": "../mirror-reel.mp4",
       "title": "Mirror Reel",
       "title_fa": "ریل میرور",
+      "category": "Motion",
+      "category_fa": "موشن"
+    },
+    {
+      "file": "Timeline 1.mp4",
+      "title": "Timeline 1",
+      "title_fa": "نمونه کار جدید",
       "category": "Motion",
       "category_fa": "موشن"
     }
