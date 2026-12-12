@@ -14,6 +14,23 @@
     root.classList.remove('wipe-closed');
     setTimeout(() => root.classList.add('ready'), reduce ? 0 : 380);
   };
+  const stmtVideo = d.querySelector('.stmt-vid[data-src]');
+  if (stmtVideo && !reduce) {
+    const loadVideo = () => {
+      if (!stmtVideo.src) {
+        stmtVideo.src = stmtVideo.dataset.src;
+        stmtVideo.load();
+      }
+      stmtVideo.play().catch(() => {});
+    };
+    if ('IntersectionObserver' in window) {
+      const videoObserver = new IntersectionObserver(entries => {
+        if (entries[0].intersectionRatio >= 0.1) loadVideo();
+        else stmtVideo.pause();
+      }, { threshold: 0.1 });
+      videoObserver.observe(stmtVideo.parentElement);
+    } else loadVideo();
+  }
   addEventListener('load', () => setTimeout(start, 80));
   setTimeout(start, 2400);                                   // safety net
   addEventListener('pageshow', e => { if (e.persisted) { started = false; start(); } });
@@ -70,7 +87,15 @@
     if (reduce) { scrollTo(0, y); return; }
     if (!animating) cur = scrollY;
     target = clamp(y, 0, maxScroll()); animating = true;
+    scheduleFrame();
   };
+  let framePending = false;
+  function scheduleFrame() {
+    if (!framePending) {
+      framePending = true;
+      requestAnimationFrame(frame);
+    }
+  }
   if (!reduce) {
     addEventListener('wheel', e => {
       if (e.ctrlKey || e.defaultPrevented || root.classList.contains('menu-open')) return;
@@ -84,9 +109,13 @@
       const k = e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1;
       target = clamp((animating ? target : scrollY) + e.deltaY * k, 0, maxScroll());
       animating = true;
+      scheduleFrame();
     }, { passive: false });
-    addEventListener('scroll', () => { if (!animating) { target = cur = scrollY; } }, { passive: true });
   }
+  addEventListener('scroll', () => {
+    if (!reduce && !animating) target = cur = scrollY;
+    scheduleFrame();
+  }, { passive: true });
 
   /* ---------- 4. per-frame effects ---------- */
   const seams = [...d.querySelectorAll('.seam')];
@@ -107,6 +136,7 @@
   }
 
   const frame = () => {
+    framePending = false;
     if (animating) {
       cur += (target - cur) * 0.11;
       if (Math.abs(target - cur) < 0.4) { cur = target; animating = false; }
@@ -135,9 +165,8 @@
       lens.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
     }
     fxFrame(y);
-    requestAnimationFrame(frame);
+    if (animating || (!reduce && marqs.length)) scheduleFrame();
   };
-  requestAnimationFrame(frame);
 
   /* ---------- 5. reveals ---------- */
   d.querySelectorAll('[data-stagger]').forEach(p => [...p.children].forEach((c, i) => {
@@ -251,9 +280,10 @@
 
   /* ---------- 7. layout passes ---------- */
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(fitAll, 120); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { fitAll(); scheduleFrame(); }, 120); });
   fitAll();
-  if (d.fonts && d.fonts.ready) d.fonts.ready.then(fitAll);
+  scheduleFrame();
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(() => { fitAll(); scheduleFrame(); });
 })();
 /* theme toggle (light / dark), remembered in this browser only */
 (() => {
