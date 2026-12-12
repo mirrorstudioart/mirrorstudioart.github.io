@@ -9,10 +9,16 @@
   const grid = box.querySelector('.vl-grid'), empty = box.querySelector('.vl-empty'), count = box.querySelector('.vl-count');
   const pretty = n => decodeURIComponent(n).replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const resolve = f => /^(https?:)?\/\//.test(f) ? f : new URL(DIR + f, location.href).href;
+  function loadPreview(vid) {
+    if (vid.dataset.loaded) return;
+    vid.dataset.loaded = 'true';
+    vid.src = vid.dataset.src;
+    vid.load();
+  }
 
   async function manifest() {
     try {
-      const r = await fetch(DIR + 'videos.json', { cache: 'no-cache' });
+      const r = await fetch(DIR + 'videos.json');
       if (!r.ok) return [];
       const j = await r.json();
       return (j.videos || []).filter(v => v && v.file);
@@ -42,12 +48,12 @@
     const a = document.createElement('button');
     a.type = 'button'; a.className = 'vl-card';
     a.setAttribute('aria-label', (fa ? 'پخش ' : 'Play ') + title);
-    a.innerHTML = `<div class="vl-frame"><video muted loop playsinline preload="metadata"${v.poster ? ` poster="${resolve(v.poster)}"` : ''}></video><span class="vl-n">${String(i + 1).padStart(2, '0')}</span><span class="vl-play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 3.5v9l7.5-4.5z"/></svg></span></div><div class="vl-cap"><b></b><span></span></div>`;
+    a.innerHTML = `<div class="vl-frame"><video muted loop playsinline preload="none"${v.poster ? ` poster="${resolve(v.poster)}"` : ''}></video><span class="vl-n">${String(i + 1).padStart(2, '0')}</span><span class="vl-play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 3.5v9l7.5-4.5z"/></svg></span></div><div class="vl-cap"><b></b><span></span></div>`;
     const vid = a.querySelector('video');
-    vid.src = src + (v.poster ? '' : '#t=0.5');
+    vid.dataset.src = src + (v.poster ? '' : '#t=0.5');
     a.querySelector('b').textContent = title;
     a.querySelector('.vl-cap span').textContent = cat;
-    a.addEventListener('mouseenter', () => { vid.play().catch(() => {}); });
+    a.addEventListener('mouseenter', () => { loadPreview(vid); vid.play().catch(() => {}); });
     a.addEventListener('mouseleave', () => { vid.pause(); });
     vid.addEventListener('error', () => a.remove());
     a.addEventListener('click', () => openLb(src, title));
@@ -65,13 +71,20 @@
   lb.addEventListener('click', e => { if (e.target === lb || e.target.closest('.vl-x')) closeLb(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
 
-  Promise.all([manifest(), repoFiles()]).then(([m, g]) => {
-    const seen = new Set(m.map(v => resolve(v.file)));
-    const all = m.concat(g.filter(v => !seen.has(resolve(v.file))));
+  function render(videos) {
     grid.innerHTML = '';
-    all.forEach((v, i) => grid.appendChild(card(v, i)));
-    if (count) count.textContent = String(all.length).padStart(2, '0');
-    empty.hidden = all.length > 0;
-    grid.hidden = all.length === 0;
+    videos.forEach((v, i) => grid.appendChild(card(v, i)));
+    if (count) count.textContent = String(videos.length).padStart(2, '0');
+    empty.hidden = videos.length > 0;
+    grid.hidden = videos.length === 0;
+  }
+
+  manifest().then(m => {
+    render(m);
+    repoFiles().then(g => {
+      const seen = new Set(m.map(v => resolve(v.file)));
+      const all = m.concat(g.filter(v => !seen.has(resolve(v.file))));
+      if (all.length > m.length) render(all);
+    });
   });
 })();
